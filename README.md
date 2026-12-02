@@ -137,17 +137,18 @@ The names and versions of the locked dependencies are looked up in the [OSV data
 | Finding | Severity |
 | --- | --- |
 | `served--env`, `served--git-config`, `served-storage-logs-laravel-log`: the site serves a file with secrets in it | critical |
+| `debugbar-open`, `monitor-open`: the [debugbar](https://github.com/swissrust/debugbar-for-laravel-rust) or the [monitor](https://github.com/swissrust/monitor-for-laravel-rust) answers anyone | critical |
 | `no-strict-transport-security`: browsers aren't told to insist on HTTPS | medium |
 | `no-frame-protection`: other sites can show the site inside a frame | medium |
 | `no-content-type-options`: browsers may guess the type of a response | low |
 | `no-content-security-policy`: nothing limits what an injected script may do | low |
 | `no-referrer-policy`: other sites learn the full address a visitor came from | info |
 
-A file counts as served only when the response contains what the real file would, so an application that answers every path with its own page isn't reported. The check sends four `GET` requests and nothing else. Only point it at a site of your own.
+A file counts as served only when the response contains what the real file would, so an application that answers every path with its own page isn't reported. The check sends six `GET` requests and nothing else. Only point it at a site of your own.
 
 ## What it doesn't do
 
-The check finds *known* vulnerabilities and *common* mistakes. It doesn't read your code, so it can't find a missing authorization check or an injection of your own making, and a clean report doesn't mean an application is secure. Vulnerabilities in the operating system, the database, or a container image are outside of what it looks at.
+The check finds *known* vulnerabilities and *common* mistakes. It doesn't read your code or your routes, so it can't find a missing authorization check, a login without a rate limit, or an injection of your own making, and a clean report doesn't mean an application is secure. Vulnerabilities in the operating system, the database, or a container image are outside of what it looks at.
 
 ## License
 

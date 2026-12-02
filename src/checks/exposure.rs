@@ -8,20 +8,61 @@ use crate::finding::{Finding, Severity};
 
 const PATIENCE: Duration = Duration::from_secs(10);
 
-/// A file that should never be served, and a text that only the real file contains, so an
-/// application that answers every path with its own page isn't reported.
-const SECRET_FILES: [(&str, &str, &str); 3] = [
-    ("/.env", "APP_KEY=", "the application's secrets"),
-    (
-        "/.git/config",
-        "[core]",
-        "the repository, and with it the source code and its history",
-    ),
-    (
-        "/storage/logs/laravel.log",
-        "laravel",
-        "the application's log",
-    ),
+/// Something that should never answer a stranger, and how to tell the real thing from an
+/// application that answers every path with its own page.
+struct Probe {
+    path: &'static str,
+    id: &'static str,
+    title: &'static str,
+    detail: &'static str,
+    fix: &'static str,
+    is_real: fn(&Response) -> bool,
+}
+
+const KEEP_FILES_PRIVATE: &str =
+    "Point the web server at the public directory only, and change every secret the file held.";
+
+const PROBES: [Probe; 5] = [
+    Probe {
+        path: "/.env",
+        id: "served--env",
+        title: "The site serves /.env",
+        detail: "Anyone can download the application's secrets.",
+        fix: KEEP_FILES_PRIVATE,
+        is_real: |file| file.text().contains("APP_KEY="),
+    },
+    Probe {
+        path: "/.git/config",
+        id: "served--git-config",
+        title: "The site serves /.git/config",
+        detail: "Anyone can download the repository, and with it the source code and its history.",
+        fix: KEEP_FILES_PRIVATE,
+        is_real: |file| file.text().contains("[core]"),
+    },
+    Probe {
+        path: "/storage/logs/laravel.log",
+        id: "served-storage-logs-laravel-log",
+        title: "The site serves /storage/logs/laravel.log",
+        detail: "Anyone can download the application's log.",
+        fix: KEEP_FILES_PRIVATE,
+        is_real: |file| is_plain_text(file) && file.text().contains("laravel"),
+    },
+    Probe {
+        path: "/_debugbar/requests",
+        id: "debugbar-open",
+        title: "The debugbar answers anyone",
+        detail: "Every visitor can read the queries, logs, and session of other visitors' requests.",
+        fix: "Set APP_DEBUG=false and DEBUGBAR_ENABLED=false on the server.",
+        is_real: |list| is_json(list) && list.text().trim_start().starts_with('['),
+    },
+    Probe {
+        path: "/_monitor",
+        id: "monitor-open",
+        title: "The monitor's dashboard answers anyone",
+        detail: "Every visitor can read the application's routes, slow queries, and load.",
+        fix: "Set APP_DEBUG=false, so the dashboard asks for MONITOR_TOKEN.",
+        is_real: |page| page.text().contains("<title>Monitor</title>"),
+    },
 ];
 
 /// What is wrong with the site at `url`.
@@ -30,23 +71,35 @@ pub(crate) async fn probe(url: &str) -> laravel::Result<Vec<Finding>> {
     let page = client::get(site).timeout(PATIENCE).await?;
     let mut findings = missing_headers(&page, site.starts_with("https://"));
 
-    for (path, mark, holds) in SECRET_FILES {
-        let file = client::get(format!("{site}{path}"))
+    for probe in &PROBES {
+        let answer = client::get(format!("{site}{}", probe.path))
             .timeout(PATIENCE)
             .await?;
 
-        if file.successful() && file.text().contains(mark) {
+        if answer.successful() && (probe.is_real)(&answer) {
             findings.push(Finding::exposure(
-                &format!("served{}", path.replace(['/', '.'], "-")),
+                probe.id,
                 Severity::Critical,
-                &format!("The site serves {path}"),
-                &format!("Anyone can download {holds}."),
-                "Point the web server at the public directory only, and change every secret the file held.",
+                probe.title,
+                probe.detail,
+                probe.fix,
             ));
         }
     }
 
     Ok(findings)
+}
+
+fn is_json(answer: &Response) -> bool {
+    answer
+        .header("content-type")
+        .is_some_and(|kind| kind.contains("json"))
+}
+
+fn is_plain_text(answer: &Response) -> bool {
+    answer
+        .header("content-type")
+        .is_none_or(|kind| !kind.contains("html"))
 }
 
 fn missing_headers(page: &Response, https: bool) -> Vec<Finding> {

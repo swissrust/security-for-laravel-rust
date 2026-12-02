@@ -262,6 +262,14 @@ async fn a_site_that_serves_its_secrets_and_sends_no_headers_is_reported(
             "shop.example/storage/*",
             "<html>Every path shows this page</html>",
         )
+        .with(
+            "shop.example/_debugbar/requests",
+            json!([{ "id": "1", "path": "/checkout" }]),
+        )
+        .with(
+            "shop.example/_monitor",
+            "<html>Every path shows this page</html>",
+        )
         .with("shop.example", "<html>Shop</html>");
 
     let run = app
@@ -272,6 +280,7 @@ async fn a_site_that_serves_its_secrets_and_sends_no_headers_is_reported(
     assert_eq!(
         ids_of(&report),
         [
+            "debugbar-open",
             "served--env",
             "no-frame-protection",
             "no-strict-transport-security",
@@ -290,6 +299,7 @@ async fn a_site_with_its_headers_in_place_passes(app: Application) {
     let _http = client::fake()
         .with("shop.example/.*", 404)
         .with("shop.example/storage/*", 404)
+        .with("shop.example/_*", 404)
         .with(
             "shop.example",
             client::response()
