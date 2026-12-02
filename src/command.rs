@@ -2,7 +2,9 @@ use std::path::PathBuf;
 
 use laravel::console::{Console, command, escape_markup};
 
+use crate::config::{SecurityConfig, addresses_in};
 use crate::finding::{Category, Finding, Report, Severity};
+use crate::notification::{Recipient, ReportNotification};
 use crate::scan::{Scan, scan};
 
 /// Check the application for known vulnerabilities and unsafe settings.
@@ -26,6 +28,15 @@ pub async fn check(
     /// The address of the running site, to check its headers and what it serves.
     #[arg(long)]
     url: Option<String>,
+    /// Also send the report by email, to the addresses in SECURITY_MAIL_TO.
+    #[arg(long)]
+    mail: bool,
+    /// Send the report to these addresses instead, separated by commas.
+    #[arg(long, value_name = "ADDRESSES")]
+    mail_to: Option<String>,
+    /// With --mail or --mail-to, send nothing when no finding is at least as severe as --fail-on.
+    #[arg(long)]
+    unless_clean: bool,
     console: &mut Console,
 ) -> laravel::Result<u8> {
     let report = scan(&Scan {
@@ -42,7 +53,52 @@ pub async fn check(
         print(&report, console);
     }
 
-    Ok(u8::from(report.at_least(fail_on).next().is_some()))
+    let failed = report.at_least(fail_on).next().is_some();
+
+    if (mail || mail_to.is_some()) && (failed || !unless_clean) {
+        let sent = send(report, mail_to.as_deref()).await?;
+
+        // Not on standard output, which holds nothing but the report with --json.
+        if sent == 0 {
+            console.error("The report wasn't sent: SECURITY_MAIL_TO names no address.");
+            return Ok(1);
+        }
+        console.info(format!(
+            "The report was sent to {}.",
+            counted_addresses(sent)
+        ));
+    }
+
+    Ok(u8::from(failed))
+}
+
+/// Sends the report to the addresses given, or else to the configured ones. Returns how many
+/// it was sent to.
+async fn send(report: Report, addresses: Option<&str>) -> laravel::Result<usize> {
+    let recipients: Vec<Recipient> = match addresses {
+        Some(addresses) => addresses_in(addresses),
+        None => laravel::config::config()
+            .section::<SecurityConfig>()
+            .recipients(),
+    }
+    .into_iter()
+    .map(Recipient::new)
+    .collect();
+
+    if !recipients.is_empty() {
+        laravel::notification::to(&recipients)
+            .send(ReportNotification::new(report))
+            .await?;
+    }
+
+    Ok(recipients.len())
+}
+
+fn counted_addresses(addresses: usize) -> String {
+    match addresses {
+        1 => "1 address".to_owned(),
+        addresses => format!("{addresses} addresses"),
+    }
 }
 
 fn print(report: &Report, console: &mut Console) {

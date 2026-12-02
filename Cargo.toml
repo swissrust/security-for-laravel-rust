@@ -1,6 +1,6 @@
 [package]
 name = "security-for-laravel-rust"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 rust-version = "1.99"
 description = "A security check for Laravel for Rust applications: known vulnerabilities in your crates and npm packages, insecure settings, and what your site exposes."

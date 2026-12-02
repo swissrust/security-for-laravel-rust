@@ -33,7 +33,17 @@
 //! The command exits with status `1` when it finds something at or above `--fail-on`, which is
 //! `medium` unless you say otherwise, so a pipeline stops on a new vulnerability.
 //!
-//! # From your code
+//! # By email
+//!
+//! With `--mail`, the report is also sent to the addresses in `SECURITY_MAIL_TO`, through your
+//! application's mailer. Schedule the command, and a new vulnerability reaches you without
+//! anyone running anything:
+//!
+//! ```shell
+//! laravel security:check --mail
+//! ```
+//!
+//! //! # From your code
 //!
 //! [`scan`] runs the same check and returns a [`Report`], for a scheduled task that notifies you
 //! or a page of your own:
@@ -53,11 +63,15 @@
 
 mod checks;
 mod command;
+mod config;
 mod cvss;
 mod finding;
+mod notification;
 mod provider;
 mod scan;
 
+pub use config::SecurityConfig;
 pub use finding::{Category, Dependency, Ecosystem, Finding, Report, Severity};
+pub use notification::{Recipient, ReportNotification};
 pub use provider::SecurityServiceProvider;
 pub use scan::{Scan, scan};

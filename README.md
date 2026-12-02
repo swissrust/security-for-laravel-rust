@@ -68,6 +68,9 @@ laravel security:check
 | `--fail-on <SEVERITY>` | Exits with status `1` when a finding is at least this severe: `info`, `low`, `medium`, `high`, or `critical`. The default is `medium`. |
 | `--json` | Prints the report as JSON. |
 | `--skip-dependencies` | Leaves the dependencies out, so nothing is sent to the OSV database. |
+| `--mail` | Also sends the report by email, to the addresses in `SECURITY_MAIL_TO`. |
+| `--mail-to <ADDRESSES>` | Sends it to these addresses instead, separated by commas. |
+| `--unless-clean` | With `--mail`, sends nothing when no finding is at least as severe as `--fail-on`. |
 | `--cargo-lock <PATH>` | The `Cargo.lock` to read, when it isn't in the application's directory. |
 | `--package-lock <PATH>` | The `package-lock.json` to read, when it isn't in the application's directory. |
 
@@ -87,6 +90,35 @@ Some settings are only wrong on a server: debug mode, a cookie sent over HTTP, a
 
 ```shell
 laravel security:check --url https://example.com
+```
+
+### By email
+
+New vulnerabilities are found in old versions every day. Schedule the check, and they reach you without anyone running anything:
+
+```ini
+SECURITY_MAIL_TO=security@example.com,cto@example.com
+```
+
+```rust
+schedule.command("security:check --mail --unless-clean").daily_at("07:00");
+schedule.command("security:check --mail").weekly().mondays().at("07:00");
+```
+
+The first line writes only when something was found. The second sends the whole report once a week, so that silence means "nothing found" and not "the check stopped running".
+
+The email goes through your application's mailer, as a notification. It has a text and an HTML body, and lists every finding with what to do about it. With the default `log` mailer, it is written to the log instead; choose a mailer in the framework's mail configuration first.
+
+To notify your own `User`s, or to post to Slack, write a notification in your application and build its email with `ReportNotification::new(report).message()`:
+
+```rust
+use security::{Recipient, ReportNotification, Scan};
+
+let report = security::scan(&Scan::default()).await?;
+
+laravel::notification::to(&Recipient::new("security@example.com"))
+    .send(ReportNotification::new(report))
+    .await?;
 ```
 
 ### From your code

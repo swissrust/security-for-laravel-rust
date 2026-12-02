@@ -1,7 +1,8 @@
 use laravel::foundation::ApplicationBuilder;
 use laravel::http::client;
+use laravel::notification;
 use laravel::testing::prelude::*;
-use security::SecurityServiceProvider;
+use security::{ReportNotification, SecurityServiceProvider};
 use serde_json::{Value, json};
 
 const KEY: &str = "base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=";
@@ -316,4 +317,103 @@ async fn a_site_with_its_headers_in_place_passes(app: Application) {
         .await
         .assert_successful()
         .assert_error_output_contains("Nothing found.");
+}
+
+fn mailing() -> Application {
+    configure(&[
+        ("APP_NAME", "Shop"),
+        (
+            "SECURITY_MAIL_TO",
+            "security@shop.example, cto@shop.example",
+        ),
+    ])
+    .create()
+}
+
+#[laravel::test(app = mailing)]
+async fn the_report_is_sent_by_email(app: Application) {
+    let _http = advisories();
+    let notifications = notification::fake();
+
+    app.command(&format!("security:check --mail {LOCKS}"))
+        .await
+        .assert_exit_code(1)
+        .assert_error_output_contains("The report was sent to 2 addresses.");
+
+    notifications.assert_sent_times::<ReportNotification>(2);
+    notifications.assert_sent_where::<ReportNotification>(|sent| {
+        let Some(email) = sent.mail() else {
+            return false;
+        };
+        let (text, html) = (
+            email.text().unwrap_or_default(),
+            email.html().unwrap_or_default(),
+        );
+
+        email
+            .to()
+            .iter()
+            .any(|address| address.to_string().contains("cto@shop.example"))
+            && email.subject() == "[Shop] Security check: 2 findings, the worst of them high"
+            && text.contains("2 findings found. 3 dependencies were checked.")
+            && text.contains("[HIGH] lodash 4.17.15: Command Injection in lodash")
+            && text.contains("Update lodash to 4.17.21 or later.")
+            && html.contains("lodash 4.17.15: Command Injection in lodash")
+            && html.contains("RUSTSEC-2020-0071")
+    });
+}
+
+#[laravel::test(app = mailing)]
+async fn a_clean_report_is_sent_unless_asked_not_to(app: Application) {
+    let notifications = notification::fake();
+
+    app.command("security:check --skip-dependencies --mail --unless-clean")
+        .await
+        .assert_successful();
+    notifications.assert_nothing_sent();
+
+    app.command("security:check --skip-dependencies --mail-to ops@shop.example")
+        .await
+        .assert_successful()
+        .assert_error_output_contains("The report was sent to 1 address.");
+    notifications.assert_sent_where::<ReportNotification>(|sent| {
+        sent.mail()
+            .is_some_and(|email| email.subject() == "[Shop] Security check: nothing found")
+    });
+}
+
+#[laravel::test(app = create)]
+async fn mailing_without_an_address_is_an_error(app: Application) {
+    let notifications = notification::fake();
+
+    app.command("security:check --skip-dependencies --mail")
+        .await
+        .assert_exit_code(1)
+        .assert_error_output_contains("SECURITY_MAIL_TO names no address");
+    notifications.assert_nothing_sent();
+}
+
+#[laravel::test(app = mailing)]
+async fn what_an_advisory_says_is_never_markup_in_the_email(app: Application) {
+    let _http = client::fake()
+        .with(
+            "api.osv.dev/v1/querybatch",
+            json!({ "results": [{}, {}, { "vulns": [{ "id": "GHSA-0000" }] }] }),
+        )
+        .with(
+            "api.osv.dev/v1/vulns/GHSA-0000",
+            json!({ "id": "GHSA-0000", "summary": "<img src=x onerror=alert(1)>", "affected": [] }),
+        );
+    let notifications = notification::fake();
+
+    app.command(&format!("security:check --mail {LOCKS}")).await;
+
+    notifications.assert_sent_where::<ReportNotification>(|sent| {
+        let html = sent
+            .mail()
+            .and_then(|email| email.html())
+            .unwrap_or_default();
+
+        html.contains("&lt;img src=x onerror=alert(1)&gt;") && !html.contains("<img")
+    });
 }

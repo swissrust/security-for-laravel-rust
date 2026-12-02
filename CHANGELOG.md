@@ -2,6 +2,11 @@
 
 All notable changes to this package are documented here. The package follows [semantic versioning](https://semver.org).
 
+## 0.2.0
+
+- The report by email: `security:check --mail` sends it to the addresses in `SECURITY_MAIL_TO`, `--mail-to` to others, and `--unless-clean` only when something was found. `ReportNotification` and `Recipient` send it from your own code, through the framework's notifications.
+- `debugbar-open` and `monitor-open`: with `--url`, the check reports a debugbar or a monitor that answers anyone.
+
 ## 0.1.0
 
 - The first version: the `security:check` command and the `security::scan` function, which look for known vulnerabilities in the crates and npm packages an application has locked, for unsafe settings, and at what the running site sends and serves.
