@@ -2,6 +2,12 @@
 
 All notable changes to this package are documented here. The package follows [semantic versioning](https://semver.org).
 
+## 1.0.1
+
+Hardening from an audit of the package, and the first version numbered as stable. The audit found no vulnerability here.
+
+- An advisory that OSV answers under another ID than the one asked for is skipped. Before, it ended the check with a panic.
+
 ## 0.2.0
 
 - Tools for AI agents through `mcp-for-laravel-rust`: `security_scan`.

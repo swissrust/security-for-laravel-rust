@@ -125,8 +125,11 @@ pub(crate) async fn find(dependencies: &[Dependency]) -> laravel::Result<Vec<Fin
     Ok(without_duplicates(advisories)
         .iter()
         .flat_map(|advisory| {
-            affected[&advisory.id]
-                .iter()
+            // OSV may answer with another ID than the one asked for, such as an alias.
+            affected
+                .get(&advisory.id)
+                .into_iter()
+                .flatten()
                 .map(|dependency| finding_of(advisory, dependency))
         })
         .collect())

@@ -1,6 +1,6 @@
 [package]
 name = "security-for-laravel-rust"
-version = "0.2.0"
+version = "1.0.1"
 edition = "2024"
 rust-version = "1.99"
 description = "A security check for Laravel for Rust applications: known vulnerabilities in your crates and npm packages, insecure settings, and what your site exposes."
@@ -16,6 +16,6 @@ name = "security"
 
 [dependencies]
 laravel-rust = { version = "0.1", default-features = false }
-mcp-for-laravel-rust = "0.1.1"
+mcp-for-laravel-rust = "1.0.1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
