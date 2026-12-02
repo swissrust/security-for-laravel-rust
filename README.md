@@ -189,7 +189,7 @@ laravel mcp:install
 
 | Tool | |
 | --- | --- |
-| `security_scan` | Scans the application and answers with the findings |
+| `security_scan` | Scans the application and answers with the findings. With `site`, it also visits the application's own address (`APP_URL`), and no other. |
 
 `mcp:install` also writes a [skill](skills/security/SKILL.md) that tells coding agents how to use this package.
 
