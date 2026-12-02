@@ -1,0 +1,17 @@
+# A lock file for the tests, not for Cargo.
+version = 4
+
+[[package]]
+name = "fixture"
+version = "0.1.0"
+dependencies = ["serde", "time"]
+
+[[package]]
+name = "serde"
+version = "1.0.200"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+
+[[package]]
+name = "time"
+version = "0.1.43"
+source = "registry+https://github.com/rust-lang/crates.io-index"
