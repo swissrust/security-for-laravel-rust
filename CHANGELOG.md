@@ -4,6 +4,8 @@ All notable changes to this package are documented here. The package follows [se
 
 ## 0.2.0
 
+- Tools for AI agents through `mcp-for-laravel-rust`: `security_scan`.
+- An agent skill, installed by `mcp:install`.
 - The report by email: `security:check --mail` sends it to the addresses in `SECURITY_MAIL_TO`, `--mail-to` to others, and `--unless-clean` only when something was found. `ReportNotification` and `Recipient` send it from your own code, through the framework's notifications.
 - `debugbar-open` and `monitor-open`: with `--url`, the check reports a debugbar or a monitor that answers anyone.
 

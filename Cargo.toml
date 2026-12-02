@@ -9,12 +9,13 @@ repository = "https://github.com/swissrust/security-for-laravel-rust"
 readme = "README.md"
 keywords = ["laravel", "security", "audit", "vulnerabilities", "cve"]
 categories = ["development-tools", "web-programming", "command-line-utilities"]
-include = ["src/**", "Cargo.toml", "README.md", "LICENSE.md", "CHANGELOG.md"]
+include = ["src/**", "skills/**", "Cargo.toml", "README.md", "LICENSE.md", "CHANGELOG.md"]
 
 [lib]
 name = "security"
 
 [dependencies]
 laravel-rust = { version = "0.1", default-features = false }
+mcp-for-laravel-rust = "0.1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

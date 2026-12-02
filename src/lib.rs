@@ -69,6 +69,7 @@ mod finding;
 mod notification;
 mod provider;
 mod scan;
+mod tools;
 
 pub use config::SecurityConfig;
 pub use finding::{Category, Dependency, Ecosystem, Finding, Report, Severity};

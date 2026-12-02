@@ -178,6 +178,21 @@ The names and versions of the locked dependencies are looked up in the [OSV data
 
 A file counts as served only when the response contains what the real file would, so an application that answers every path with its own page isn't reported. The check sends six `GET` requests and nothing else. Only point it at a site of your own.
 
+## AI agents
+
+With [MCP for Laravel Rust](https://github.com/swissrust/mcp-for-laravel-rust) in your application, Claude Code and other agents can use the package:
+
+```sh
+cargo add mcp-for-laravel-rust
+laravel mcp:install
+```
+
+| Tool | |
+| --- | --- |
+| `security_scan` | Scans the application and answers with the findings |
+
+`mcp:install` also writes a [skill](skills/security/SKILL.md) that tells coding agents how to use this package.
+
 ## What it doesn't do
 
 The check finds *known* vulnerabilities and *common* mistakes. It doesn't read your code or your routes, so it can't find a missing authorization check, a login without a rate limit, or an injection of your own making, and a clean report doesn't mean an application is secure. Vulnerabilities in the operating system, the database, or a container image are outside of what it looks at.

@@ -20,5 +20,7 @@ impl ServiceProvider for SecurityServiceProvider {
 
     fn register(&self, app: &mut Registrar) {
         app.discover(env!("CARGO_CRATE_NAME"));
+        crate::tools::register();
+        mcp::skill("security", include_str!("../skills/security/SKILL.md"));
     }
 }
