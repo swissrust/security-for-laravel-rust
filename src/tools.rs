@@ -16,6 +16,7 @@ pub(crate) fn register() {
         )
         .flag("site", "Also checks the running site at the application's own address (APP_URL): its headers and what it exposes.")
         .flag("skip_dependencies", "Leaves the dependencies out, so nothing is sent to the OSV database.")
+        .requires("security.read")
         .handle(|arguments| async move {
             let options = Scan {
                 skip_dependencies: arguments["skip_dependencies"].as_bool().unwrap_or(false),

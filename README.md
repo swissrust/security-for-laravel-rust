@@ -191,6 +191,8 @@ laravel mcp:install
 | --- | --- |
 | `security_scan` | Scans the application and answers with the findings. With `site`, it also visits the application's own address (`APP_URL`), and no other. |
 
+A caller with a token of its own (`MCP_TOKENS`) needs an ability for these tools: `security.read` for `security_scan`. The owner of `MCP_TOKEN` and `mcp:serve` at the terminal may call them all.
+
 `mcp:install` also writes a [skill](skills/security/SKILL.md) that tells coding agents how to use this package.
 
 ## What it doesn't do
