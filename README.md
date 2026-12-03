@@ -5,7 +5,9 @@
 [![tests](https://github.com/swissrust/security-for-laravel-rust/actions/workflows/tests.yml/badge.svg)](https://github.com/swissrust/security-for-laravel-rust/actions/workflows/tests.yml)
 [![license](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE.md)
 
-A security check for [Laravel for Rust](https://github.com/laravel/rust-framework) applications. One command answers three questions:
+A security check for [Laravel for Rust](https://github.com/laravel/rust-framework) applications.
+
+A crate you locked six months ago gets an advisory today, and nothing tells you. A copied `.env` takes `APP_DEBUG=true` to production. The web server's root points one directory too high, and `/.env` is served to whoever asks. None of these fails a test. One command looks for all of them, and answers three questions:
 
 - **Do my dependencies have known vulnerabilities?** Both halves of the application are checked: every crate in `Cargo.lock` and every package in `package-lock.json`.
 - **Are my settings safe?** Debug mode in production, a session cookie that travels over HTTP, any website allowed to call the API with a visitor's cookies.
@@ -38,7 +40,19 @@ The running site wasn't visited. Pass --url to check its headers and what it ser
 3 findings found, the worst of them high. 721 dependencies checked.
 ```
 
-Every finding says what is wrong, why it matters, and what to do.
+Every finding says what is wrong, why it matters, and what to do. The command exits with status `1` when a finding is `medium` or worse, so the same line is a gate in a pipeline, and with `--mail` on a schedule it is a report in your inbox.
+
+By hand, this is `cargo audit`, `npm audit`, a list of settings to go through at each deployment, and `curl` against your own site. Here it is one command, one report, and one exit status, and the command is part of your application, so it reads the settings the application really runs with.
+
+It finds known vulnerabilities and common mistakes. It doesn't read your code, and a clean report doesn't mean an application is secure: see [what it doesn't do](#what-it-doesnt-do).
+
+Three packages cover neighbouring needs, alone or together:
+
+| Need | Package |
+| --- | --- |
+| Check your own application: vulnerable dependencies, unsafe settings, exposed files | [Security for Laravel Rust](https://github.com/swissrust/security-for-laravel-rust) |
+| Refuse attackers at request time: scanners, attacks in the URL, block lists | [Firewall for Laravel Rust](https://github.com/swissrust/firewall-for-laravel-rust) |
+| Recognize the crawlers of AI companies, count them, and refuse the ones you choose | [AI Bots for Laravel Rust](https://github.com/swissrust/ai-bots-for-laravel-rust) |
 
 ## Installation
 
@@ -70,7 +84,7 @@ laravel security:check
 | `--skip-dependencies` | Leaves the dependencies out, so nothing is sent to the OSV database. |
 | `--mail` | Also sends the report by email, to the addresses in `SECURITY_MAIL_TO`. |
 | `--mail-to <ADDRESSES>` | Sends it to these addresses instead, separated by commas. |
-| `--unless-clean` | With `--mail`, sends nothing when no finding is at least as severe as `--fail-on`. |
+| `--unless-clean` | With `--mail` or `--mail-to`, sends nothing when no finding is at least as severe as `--fail-on`. |
 | `--cargo-lock <PATH>` | The `Cargo.lock` to read, when it isn't in the application's directory. |
 | `--package-lock <PATH>` | The `package-lock.json` to read, when it isn't in the application's directory. |
 
@@ -83,6 +97,26 @@ The exit status makes the check a gate. This step fails a GitHub Actions run whe
 ```
 
 New vulnerabilities are found in old versions every day, so a build that passed last week can fail today without a change of yours. That is the point. Run the check on a schedule as well as on every push.
+
+### As JSON
+
+With `--json`, the report is one object: `findings`, most severe first, `dependencies_checked`, and `skipped`, which names what the check left out and why. A finding about a setting looks like this:
+
+```json
+{
+  "id": "debug-in-production",
+  "severity": "high",
+  "category": "configuration",
+  "title": "Debug mode is on in production",
+  "detail": "Error pages show source code, queries, and settings to every visitor, and debugging tools answer anyone.",
+  "fix": "Set APP_DEBUG=false.",
+  "dependency": null,
+  "aliases": [],
+  "url": null
+}
+```
+
+`category` is `dependency`, `configuration`, or `exposure`. A finding about a dependency names it in `dependency`, with its `ecosystem` (`crates.io` or `npm`), `name`, and `version`. Its `aliases` are the advisory's other names, and its `url` is the advisory's page at osv.dev.
 
 ### On the server
 
@@ -106,6 +140,8 @@ schedule.command("security:check --mail").weekly().mondays().at("07:00");
 ```
 
 The first line writes only when something was found. The second sends the whole report once a week, so that silence means "nothing found" and not "the check stopped running".
+
+When no address is set and none is given with `--mail-to`, the command prints an error and exits with status `1`.
 
 The email goes through your application's mailer, as a notification. It has a text and an HTML body, and lists every finding with what to do about it. With the default `log` mailer, it is written to the log instead; choose a mailer in the framework's mail configuration first.
 
@@ -133,6 +169,16 @@ let report = security::scan(&Scan::default()).await?;
 for finding in report.at_least(Severity::High) {
     tracing::warn!(id = %finding.id, "{}", finding.title);
 }
+```
+
+`report.worst()` is the most severe finding's severity, or `None` when nothing was found. `Scan` has a field for each option of the command: `skip_dependencies`, `cargo_lock`, `package_lock`, and `url`, which makes the scan visit the site too:
+
+```rust
+let report = security::scan(&Scan {
+    url: Some("https://example.com".to_owned()),
+    ..Scan::default()
+})
+.await?;
 ```
 
 ## What is checked
@@ -170,7 +216,7 @@ The names and versions of the locked dependencies are looked up in the [OSV data
 | --- | --- |
 | `served--env`, `served--git-config`, `served-storage-logs-laravel-log`: the site serves a file with secrets in it | critical |
 | `debugbar-open`, `monitor-open`: the [debugbar](https://github.com/swissrust/debugbar-for-laravel-rust) or the [monitor](https://github.com/swissrust/monitor-for-laravel-rust) answers anyone | critical |
-| `no-strict-transport-security`: browsers aren't told to insist on HTTPS | medium |
+| `no-strict-transport-security`: browsers aren't told to insist on HTTPS. Only checked when the address starts with `https://` | medium |
 | `no-frame-protection`: other sites can show the site inside a frame | medium |
 | `no-content-type-options`: browsers may guess the type of a response | low |
 | `no-content-security-policy`: nothing limits what an injected script may do | low |
@@ -189,7 +235,9 @@ laravel mcp:install
 
 | Tool | |
 | --- | --- |
-| `security_scan` | Scans the application and answers with the findings. With `site`, it also visits the application's own address (`APP_URL`), and no other. |
+| `security_scan` | Scans the application and answers with the findings. With `site`, it also visits the application's own address (`APP_URL`), and no other. With `skip_dependencies`, nothing is sent to the OSV database. |
+
+Ask the agent "is this application secure" or "update what is vulnerable", and it calls `security_scan`, reads the findings with their fixes, and works through them from the most severe down.
 
 A caller with a token of its own (`MCP_TOKENS`) needs an ability for these tools: `security.read` for `security_scan`. The owner of `MCP_TOKEN` and `mcp:serve` at the terminal may call them all.
 
