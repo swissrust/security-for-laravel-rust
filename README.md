@@ -68,7 +68,7 @@ Application::configure().with_providers(|providers| {
 });
 ```
 
-There is nothing to configure. The package adds no routes, no middleware, and no work to a request.
+The check needs no configuration. The package adds no routes, no middleware, and no work to a request.
 
 ## Usage
 
@@ -90,7 +90,7 @@ laravel security:check
 
 ### In a pipeline
 
-The exit status makes the check a gate. This step fails a GitHub Actions run when a dependency has a known vulnerability rated `high` or worse:
+The exit status makes the check a gate. This step fails a GitHub Actions run when a finding is `high` or worse:
 
 ```yaml
 - run: cargo run -- security:check --fail-on high
@@ -128,7 +128,7 @@ laravel security:check --url https://example.com
 
 ### By email
 
-New vulnerabilities are found in old versions every day. Schedule the check, and they reach you without anyone running anything:
+Schedule the check, and new advisories reach you without anyone running anything:
 
 ```ini
 SECURITY_MAIL_TO=security@example.com,cto@example.com
@@ -145,7 +145,7 @@ When no address is set and none is given with `--mail-to`, the command prints an
 
 The email goes through your application's mailer, as a notification. It has a text and an HTML body, and lists every finding with what to do about it. With the default `log` mailer, it is written to the log instead; choose a mailer in the framework's mail configuration first.
 
-To notify your own `User`s, or to post to Slack, write a notification in your application and build its email with `ReportNotification::new(report).message()`:
+To send the report from your own code, notify a `Recipient`:
 
 ```rust
 use security::{Recipient, ReportNotification, Scan};
@@ -156,6 +156,8 @@ laravel::notification::to(&Recipient::new("security@example.com"))
     .send(ReportNotification::new(report))
     .await?;
 ```
+
+To notify your own `User`s, or to post to Slack, write a notification in your application and build its email with `ReportNotification::new(report).message()`.
 
 ### From your code
 
@@ -239,7 +241,7 @@ laravel mcp:install
 
 Ask the agent "is this application secure" or "update what is vulnerable", and it calls `security_scan`, reads the findings with their fixes, and works through them from the most severe down.
 
-A caller with a token of its own (`MCP_TOKENS`) needs an ability for these tools: `security.read` for `security_scan`. The owner of `MCP_TOKEN` and `mcp:serve` at the terminal may call them all.
+The tool answers with the same object as `--json`. A caller with a token of its own (`MCP_TOKENS`) needs the ability `security.read` to call it. The owner of `MCP_TOKEN` and `mcp:serve` at the terminal need none.
 
 `mcp:install` also writes a [skill](skills/security/SKILL.md) that tells coding agents how to use this package.
 

@@ -34,7 +34,7 @@ laravel security:check --mail --unless-clean       # the report by email, only w
 
 Also `--mail-to <ADDRESSES>`, `--cargo-lock <PATH>`, and `--package-lock <PATH>`.
 
-The MCP tool `security_scan` takes two flags: `site` also visits the application's own address (`APP_URL`, and no other), `skip_dependencies` leaves the dependencies out. It answers with the same object as `--json`.
+The MCP tool `security_scan` takes two flags: `site` also visits the application's own address (`APP_URL`, and no other), `skip_dependencies` leaves the dependencies out. It answers with the same object as `--json`. A caller with a token of its own needs the ability `security.read`. When the site wasn't visited, `skipped` says "Pass --url": for the tool, that is `site`.
 
 Read `skipped` in every report: it names what wasn't checked, such as a lock file that wasn't found, or the production settings when `APP_ENV` isn't `production`.
 
